@@ -1,11 +1,12 @@
+from sleep_metrics import summarize_night
 import mne
 import numpy as np
 import matplotlib.pyplot as plt
 
 mne.set_log_level("WARNING")
 
-psg_path = r"C:\Users\cierr\Documents\BME_PYTH\sleep_final\sleep-edf-database-expanded-1.0.0\sleep-cassette\SC4001E0-PSG.edf"
-hyp_path = r"C:\Users\cierr\Documents\BME_PYTH\sleep_final\sleep-edf-database-expanded-1.0.0\sleep-cassette\SC4001EC-Hypnogram.edf"
+psg_path = "data/SC4001E0-PSG.edf"
+hyp_path = "data/SC4001EC-Hypnogram.edf" 
 
 raw = mne.io.read_raw_edf(psg_path, preload=True)
 annotations = mne.read_annotations(hyp_path)
@@ -28,7 +29,16 @@ stage_labels = {
     3: "N3",
     4: "REM"
 }
+summary = summarize_night(raw.annotations, stage_map)
 
+print("\nNightly Sleep Summary")
+print(f"Total sleep time: {summary['total_sleep_minutes']:.1f} min")
+
+if summary["awakenings"] is None:
+    print("Awakenings and WASO: unavailable (no scored sleep)")
+else:
+    print(f"Awakenings: {summary['awakenings']}")
+    print(f"Wake after sleep onset: {summary['waso_minutes']:.1f} min")
 hyp_data = []
 
 for desc, dur in zip(
