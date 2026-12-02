@@ -2,24 +2,242 @@ import streamlit as st
 import matplotlib.pyplot as plt
 import numpy as np
 import os
-
 from analysis import *
+import json
 
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
+SUBJECT_DB = "subjects.json"
 
+if not os.path.exists(SUBJECT_DB):
+
+    with open(SUBJECT_DB, "w") as f:
+        json.dump({}, f)
+
+with open(SUBJECT_DB, "r") as f:
+
+    custom_subjects = json.load(f)
+
+# Paige configuration 
 st.set_page_config(
     page_title="Sleep EEG Analysis Dashboard",
     layout="wide"
 )
+st.markdown("""
+<style>
 
-st.title("Sleep EEG Analysis Dashboard")
+/* Google Font */
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap');
 
-# --------------------------------------------------
-# DATA FOLDER
-# --------------------------------------------------
+/* ==========================
+   MAIN APP
+   ========================== */
 
+.stApp {
+    background: linear-gradient(
+        180deg,
+        #141024 0%,
+        #1c1535 50%,
+        #2a1f4d 100%
+    );
+    color: #F4EEFF;
+    font-family: 'Nunito', sans-serif;
+}
+
+/* ==========================
+   HEADERS
+   ========================== */
+
+h1 {
+    color: #DCB8FF !important;
+    text-align: center;
+    font-size: 3rem !important;
+    font-weight: 700 !important;
+}
+
+h2, h3, h4 {
+    color: #E3C6FF !important;
+}
+
+/* ==========================
+   SIDEBAR
+   ========================== */
+
+section[data-testid="stSidebar"] {
+    background-color: #201739;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #F4EEFF !important;
+}
+
+/* ==========================
+   BUTTONS
+   ========================== */
+
+.stButton > button {
+    background-color: #9D6EFF !important;
+    color: white !important;
+    border-radius: 15px;
+    border: none;
+    font-weight: bold;
+}
+
+.stButton > button:hover {
+    background-color: #B389FF !important;
+}
+
+/* ==========================
+   FILE UPLOADER
+   ========================== */
+
+[data-testid="stFileUploader"] * {
+    color: #F4EEFF !important;
+}
+
+[data-testid="stFileUploader"] button {
+    background-color: #9D6EFF !important;
+    color: white !important;
+    border-radius: 12px;
+}
+
+/* ==========================
+   TEXT INPUTS
+   ========================== */
+
+.stTextInput input {
+    border-radius: 12px;
+    background-color: #312452;
+    color: white !important;
+}
+
+/* ==========================
+   DROPDOWNS
+   ========================== */
+
+.stSelectbox div[data-baseweb="select"] {
+    background-color: #312452;
+    border-radius: 12px;
+}
+
+.stSelectbox * {
+    color: white !important;
+}
+
+/* ==========================
+   METRIC CARDS
+   ========================== */
+
+[data-testid="metric-container"] {
+    background: linear-gradient(
+        135deg,
+        #302050,
+        #44306F
+    );
+    border-radius: 18px;
+    padding: 15px;
+    box-shadow: 0px 4px 12px rgba(0,0,0,.3);
+}
+
+[data-testid="metric-container"] * {
+    color: white !important;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #DDB6FF !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    text-shadow: 0px 0px 8px rgba(200,162,255,0.35);
+}
+
+/* Metric rating text */
+[data-testid="stMetricDelta"] {
+    color: #7C5AA6 !important;
+    font-weight: 700 !important;
+}
+
+/* Metric rating text children */
+[data-testid="stMetricDelta"] * {
+    color: #DDB6FF !important;
+}
+
+/* ==========================
+   EXPANDERS
+   ========================== */
+
+.streamlit-expanderHeader {
+    background-color: rgba(255,255,255,0.05);
+    border-radius: 10px;
+}
+
+.streamlit-expanderContent {
+    color: #F4EEFF !important;
+}
+
+/* ==========================
+   TABS
+   ========================== */
+
+/* TAB BUTTONS */
+
+button[data-baseweb="tab"] {
+    background-color: #4B3A72 !important;
+    color: #F8F5FF !important;
+    font-weight: 700 !important;
+
+    border-radius: 15px 15px 0px 0px;
+    padding: 12px 24px;
+    margin-right: 8px;
+}
+
+/* ACTIVE TAB */
+
+button[data-baseweb="tab"][aria-selected="true"] {
+
+    background-color: #B388FF !important;
+    color: #FFFFFF !important;
+}
+
+/* INACTIVE TAB */
+
+button[data-baseweb="tab"][aria-selected="false"] {
+
+    background-color: #5B4A82 !important;
+    color: #E3C6FF !important;
+}
+
+/* FORCE TEXT COLOR */
+
+button[data-baseweb="tab"] p,
+button[data-baseweb="tab"] div,
+button[data-baseweb="tab"] span {
+
+    color: inherit !important;
+
+    font-weight: 700 !important;
+}
+
+/* ==========================
+   ALERTS
+   ========================== */
+
+.stAlert {
+    border-radius: 15px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+st.markdown(
+    """
+    <h1>✨ Sleep EEG Analysis Dashboard ✨</h1>
+    """,
+    unsafe_allow_html=True
+)
+
+# Data folder
 DATA_FOLDER = (
     r"C:\Users\cierr\Documents\BME_PYTH"
     r"\sleep_final"
@@ -27,10 +245,7 @@ DATA_FOLDER = (
     r"\sleep-cassette"
 )
 
-# --------------------------------------------------
-# FIND ALL PSG / HYPNOGRAM PAIRS
-# --------------------------------------------------
-
+# Find all PSG / hypnogram pairs
 subjects = {}
 
 try:
@@ -80,46 +295,100 @@ except Exception as e:
     )
     st.stop()
 
-# --------------------------------------------------
-# LIMIT DROPDOWN SIZE (OPTIONAL)
-# --------------------------------------------------
+custom_folder = os.path.join(
+    DATA_FOLDER,
+    "custom_subjects"
+)
 
-# Comment out if you want every subject
+if os.path.exists(custom_folder):
+    custom_files = os.listdir(
+        custom_folder
+    )
+    psg_files = [
+        f for f in custom_files
+        if f.endswith("-PSG.edf")
+    ]
+    hyp_files = [
+        f for f in custom_files
+        if "Hypnogram.edf" in f
+    ]
+    for psg in psg_files:
+        subject = psg.split("-")[0]
+        for hyp in hyp_files:
+            if hyp.split("-")[0] == subject:
+                subjects[subject] = {
+                    "psg": os.path.join(
+                        custom_folder,
+                        psg
+                    ),
+                    "hyp": os.path.join(
+                        custom_folder,
+                        hyp
+                    )
+                }
+subjects.update(custom_subjects)
 
-example_subjects = [
-    "SC4001",
-    "SC4002",
-    "SC4011",
-    "SC4012",
-    "SC4021",
-    "SC4022",
-    "SC4031",
-    "SC4032"
-]
-
-subjects = {
-    k: v
-    for k, v in subjects.items()
-    if k in example_subjects
-}
-
-# --------------------------------------------------
-# CHECK SUBJECTS FOUND
-# --------------------------------------------------
-
+# Subjects found check
 if len(subjects) == 0:
-
     st.error(
         "No valid PSG/Hypnogram pairs found."
     )
-
     st.stop()
 
-# --------------------------------------------------
-# SIDEBAR
-# --------------------------------------------------
-
+# Sidebar
 st.sidebar.title("Analysis Controls")
+st.sidebar.markdown("---")
+st.sidebar.subheader("Add New Subject")
+
+custom_name = st.sidebar.text_input(
+    "Subject Name"
+)
+uploaded_psg = st.sidebar.file_uploader(
+    "Upload Polysomnography (PSG)",
+    type=["edf"],
+    key="upload_psg"
+)
+uploaded_hyp = st.sidebar.file_uploader(
+    "Upload Hypnogram",
+    type=["edf"],
+    key="upload_hyp"
+)
+if st.sidebar.button("Add Subject"):
+    if custom_name and uploaded_psg and uploaded_hyp:
+        upload_dir = os.path.join(
+            DATA_FOLDER,
+            "custom_subjects"
+        )
+        os.makedirs(
+            upload_dir,
+            exist_ok=True
+        )
+        psg_path = os.path.join(
+            upload_dir,
+            f"{custom_name}_psg.edf"
+        )
+        hyp_path = os.path.join(
+            upload_dir,
+            f"{custom_name}_hyp.edf"
+        )
+        with open(psg_path, "wb") as f:
+            f.write(uploaded_psg.getbuffer())
+        with open(hyp_path, "wb") as f:
+            f.write(uploaded_hyp.getbuffer())
+        custom_subjects[custom_name] = {
+            "psg": psg_path,
+            "hyp": hyp_path
+        }
+        with open(SUBJECT_DB, "w") as f:
+            json.dump(
+                custom_subjects,
+                f,
+                indent=4
+            )
+        st.success(
+            f"{custom_name} added."
+        )
+        st.rerun()
 
 selected_subject = st.sidebar.selectbox(
     "Select Subject",
@@ -129,130 +398,195 @@ selected_subject = st.sidebar.selectbox(
 psg_file = subjects[selected_subject]["psg"]
 hyp_file = subjects[selected_subject]["hyp"]
 
-st.sidebar.markdown("---")
 
+st.sidebar.markdown("---")
 st.sidebar.write(
     f"Selected: {selected_subject}"
 )
-
 analyze_button = st.sidebar.button(
     "Analyze"
 )
 
-# --------------------------------------------------
-# RUN ANALYSIS
-# --------------------------------------------------
-
+# Run analysis
 if analyze_button:
-
     valid = validate_files(
         psg_file,
         hyp_file
     )
-
     if not valid:
-
         st.error(
             "Selected files failed validation."
         )
-
         st.stop()
-
     with st.spinner(
         "Analyzing sleep data..."
     ):
-
         raw, annotations = load_sleep_data(
             psg_file,
             hyp_file
         )
-
         hyp_data = create_hypnogram(
             annotations
         )
-
         metrics = compute_sleep_metrics(
             annotations,
             hyp_data
         )
 
-    # --------------------------------------------------
-    # SUCCESS MESSAGE
-    # --------------------------------------------------
+    # Quality score
+    score = 100
 
-    st.success(
-        f"Analysis complete for {selected_subject}"
-    )
+    sleep_hours = metrics["total_sleep"] / 60
 
-    # --------------------------------------------------
-    # SUMMARY
-    # --------------------------------------------------
+    if sleep_hours < 6:
+        score -= 20
 
-    st.header("Nightly Summary")
+    elif sleep_hours < 7:
+        score -= 10
 
-    c1, c2, c3 = st.columns(3)
+    if metrics["awakenings"] > 10:
+        score -= 15
+
+    elif metrics["awakenings"] > 5:
+        score -= 5
+
+    if metrics["waso"] > 60:
+        score -= 20
+
+    elif metrics["waso"] > 30:
+        score -= 10
+
+    score = max(score, 0)
+
+    # Nightly Summary
+    st.header("🌙 Nightly Sleep Summary")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    sleep_hours = metrics["total_sleep"] / 60
+
+    if sleep_hours >= 7:
+        sleep_status = "🟢 Good"
+
+    elif sleep_hours >= 6:
+        sleep_status = "🟡 Fair"
+
+    else:
+        sleep_status = "🔴 Poor"
 
     c1.metric(
         "Total Sleep Time",
-        f"{metrics['total_sleep']:.1f} min"
+        f"{metrics['total_sleep']:.1f} min",
+        sleep_status
     )
 
+    if metrics["awakenings"] <= 3:
+        awaken_status = "🟢 Good"
+
+    elif metrics["awakenings"] <= 7:
+        awaken_status = "🟡 Moderate"
+
+    else:
+        awaken_status = "🔴 Fragmented"
     c2.metric(
         "Awakenings",
-        metrics["awakenings"]
+        metrics["awakenings"],
+        awaken_status
     )
+
+    if metrics["waso"] < 20:
+        waso_status = "🟢 Good"
+
+    elif metrics["waso"] < 40:
+        waso_status = "🟡 Moderate"
+
+    else:
+        waso_status = "🔴 High"
 
     c3.metric(
         "WASO",
-        f"{metrics['waso']:.1f} min"
+        f"{metrics['waso']:.1f} min",
+        waso_status
     )
 
-    # --------------------------------------------------
-    # QUALITY SCORE
-    # --------------------------------------------------
+    if score >80:
+        score_status="🟢 Good"
+    elif score>60:
+        score_status="🟡 Fair"
+    else:
+        score_status="🔴 Poor"
 
-    score = 100
-
-    if metrics["total_sleep"] < 420:
-        score -= 15
-
-    if metrics["awakenings"] > 5:
-        score -= 10
-
-    if metrics["waso"] > 30:
-        score -= 10
-
-    score = max(0, score)
-
-    st.header("Sleep Quality")
-
-    st.metric(
-        "Quality Score",
-        f"{score}/100"
+    c4.metric(
+        "Custom Quality Score",
+        f"{score}/100",
+        score_status
     )
 
-    # --------------------------------------------------
-    # TABS
-    # --------------------------------------------------
+    with st.expander(
+        "How is this score calculated?"
+    ):
 
+        st.write(
+            """
+    The Sleep Architecture Score estimates sleep quality
+    using several sleep metrics:
+
+    • Total Sleep Time
+
+    • Number of Awakenings
+
+    • Wake After Sleep Onset (WASO)
+
+    Penalties are applied for:
+    - Insufficient total sleep
+    - Frequent awakenings
+    - Long periods of wakefulness after first falling asleep
+
+    Higher values indicate more consolidated sleep.
+            """
+        )
+    with st.expander(
+        "What is WASO?"
+    ):
+
+        st.write(
+            """
+    WASO stands for Wake After Sleep Onset.
+
+    It measures the total time spent awake after
+    initially falling asleep and before the final awakening.
+
+    Lower WASO values generally indicate less fragmented sleep.
+            """
+        )
+
+    # Tabs
     tab1, tab2 = st.tabs(
         [
             "Current Night",
-            "History"
+            "Comparison"
         ]
     )
 
-    # ==================================================
-    # CURRENT NIGHT TAB
-    # ==================================================
-
+    # Current night tab
     with tab1:
 
-        st.subheader("Hypnogram")
+        st.subheader("📈 Sleep Hypnogram")
 
         fig, ax = plt.subplots(
-            figsize=(14, 4)
+            figsize=(14, 4),
+            facecolor="#201739"
         )
+        fig.patch.set_facecolor("#f8f5ff")
+        ax.set_facecolor("#f8f5ff")
+
+        ax.tick_params(colors="black")
+
+        ax.xaxis.label.set_color("black")
+        ax.yaxis.label.set_color("black")
+
+        ax.title.set_color("black")
+        color="#8b5cf6"
 
         ax.step(
             np.arange(len(hyp_data)),
@@ -279,7 +613,7 @@ if analyze_button:
         )
 
         ax.set_xlabel(
-            "30-Second Epochs"
+            "30-Second Sampling Intervals"
         )
 
         ax.set_ylabel(
@@ -290,22 +624,56 @@ if analyze_button:
 
         st.pyplot(fig)
 
-        # ----------------------------------------------
-        # STAGE DURATIONS
-        # ----------------------------------------------
+        with st.expander(
+                "What is does each sleep stage mean?"
+            ):
+                st.write(
+                    """
+**N1 (Stage 1):** The lightest stage of sleep, serving as the transition between wakefulness and sleep.
 
+**N2 (Stage 2):** A stable light-sleep stage where heart rate and body temperature decrease, typically making up the largest portion of the night.
+
+**N3 (Stage 3):** Deep slow-wave sleep that is important for physical recovery, immune function, and restoration.
+
+**REM (Rapid Eye Movement):** The stage most associated with vivid dreaming, memory consolidation, learning, and cognitive processing.
+
+                    """
+                )
+        # Stage durations
         st.subheader(
             "Time Spent in Each Sleep Stage"
         )
 
         fig2, ax2 = plt.subplots(
-            figsize=(8, 4)
+            figsize=(8, 4),
+            facecolor="#201739"
         )
+        fig2.patch.set_facecolor("#f8f5ff")
+        ax2.set_facecolor("#f8f5ff")
 
+        ax2.tick_params(colors="black")
+
+        ax2.xaxis.label.set_color("black")
+        ax2.yaxis.label.set_color("black")
+
+        ax2.title.set_color("black")
         stages = sorted(
             metrics["stage_minutes"].keys()
         )
+        total_recorded_sleep = sum(
+            metrics["stage_minutes"].values()
+        )
+        stage_percentages = {}
 
+        for stage in stages:
+
+            percentage = (
+                metrics["stage_minutes"][stage]
+                / total_recorded_sleep
+            ) * 100
+
+            stage_percentages[stage] = percentage
+        
         durations = [
             metrics["stage_minutes"][s]
             for s in stages
@@ -315,11 +683,18 @@ if analyze_button:
             stage_labels[s]
             for s in stages
         ]
-
+        colors = [
+                    "gray",       # Wake
+                    "orange",     # N1
+                    "royalblue",  # N2
+                    "green",      # N3
+                    "purple"      # REM
+                ]
+           
         bars = ax2.bar(
             labels,
             durations,
-            color="steelblue"
+            color=colors
         )
 
         ax2.set_ylabel(
@@ -329,11 +704,11 @@ if analyze_button:
         ax2.set_title(
             "Sleep Stage Duration"
         )
-
+        
         for bar in bars:
 
             height = bar.get_height()
-
+            
             ax2.text(
                 bar.get_x()
                 + bar.get_width() / 2,
@@ -342,32 +717,77 @@ if analyze_button:
                 ha="center",
                 va="bottom"
             )
-
         st.pyplot(fig2)
+      
+        left_col, right_col = st.columns(2)
+        with left_col:
 
-        # ----------------------------------------------
-        # DETAILED SUMMARY
-        # ----------------------------------------------
-
-        st.subheader(
-            "Detailed Sleep Metrics"
-        )
-
-        for stage in stages:
-
-            st.write(
-                f"{stage_labels[stage]}: "
-                f"{metrics['stage_minutes'][stage]:.1f} min"
+            st.subheader(
+                "Composition"
             )
 
-    # ==================================================
-    # HISTORY TAB
-    # ==================================================
+            fig_pct, ax_pct = plt.subplots(
+                figsize=(6, 6)
+            )
 
+            sizes = [
+                stage_percentages[s]
+                for s in stages
+            ]
+
+            pie_labels = [
+                stage_labels[s]
+                for s in stages
+            ]
+
+            colors = [
+                "gray",       # Wake
+                "orange",     # N1
+                "royalblue",  # N2
+                "green",      # N3
+                "purple"      # REM
+            ]
+
+            ax_pct.pie(
+                sizes,
+                labels=pie_labels,
+                autopct="%1.1f%%",
+                colors=colors
+            )
+
+            ax_pct.set_title(
+                "Sleep Stage Percentages"
+            )
+
+            st.pyplot(fig_pct)
+
+        with right_col:
+
+            st.subheader(
+                "Numeric Breakdown"
+            )
+
+            for stage in stages:
+
+                st.write(
+                    f"**{stage_labels[stage]}**"
+                )
+
+                st.write(
+                    f"Duration: "
+                    f"{metrics['stage_minutes'][stage]:.1f} min"
+                )
+
+                st.write(
+                    f"Percentage: "
+                    f"{stage_percentages[stage]:.1f}%"
+                )
+
+    # History tab
     with tab2:
 
         st.subheader(
-            "Patient Comparison"
+            "🔍 Patient Comparison"
         )
 
         compare_subject = st.selectbox(
@@ -411,10 +831,7 @@ if analyze_button:
             if metrics2["waso"] > 30:
                 score2 -= 10
 
-            # ----------------------------------
-            # COMPARISON METRICS
-            # ----------------------------------
-
+            # Comparison 
             st.markdown("### Summary Comparison")
 
             c1, c2 = st.columns(2)
@@ -471,10 +888,7 @@ if analyze_button:
                     score2
                 )
 
-            # ----------------------------------
-            # STAGE COMPARISON GRAPH
-            # ----------------------------------
-
+            # Comparison graph
             st.markdown(
                 "### Sleep Stage Comparison"
             )
@@ -508,7 +922,13 @@ if analyze_button:
             fig3, ax3 = plt.subplots(
                 figsize=(10, 5)
             )
+            fig3.patch.set_facecolor("#f8f5ff")
+            ax3.set_facecolor("#f8f5ff")
 
+            ax3.tick_params(colors="black")
+            ax3.xaxis.label.set_color("black")
+            ax3.yaxis.label.set_color("black")
+            ax3.title.set_color("black")
             ax3.bar(
                 x - width/2,
                 values1,
@@ -541,10 +961,7 @@ if analyze_button:
 
             st.pyplot(fig3)
 
-            # ----------------------------------
-            # COMBINED AVERAGES
-            # ----------------------------------
-
+            # Combine Averages
             st.markdown(
                 "### Combined Average Sleep Profile"
             )
@@ -570,7 +987,13 @@ if analyze_button:
             fig4, ax4 = plt.subplots(
                 figsize=(8, 4)
             )
+            fig4.patch.set_facecolor("#f8f5ff")
+            ax4.set_facecolor("#f8f5ff")
 
+            ax4.tick_params(colors="black")
+            ax4.xaxis.label.set_color("black")
+            ax4.yaxis.label.set_color("black")
+            ax4.title.set_color("black")
             bars = ax4.bar(
                 labels,
                 averages,
