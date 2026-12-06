@@ -4,6 +4,8 @@ import numpy as np
 import os
 from analysis import *
 import json
+import plotly.graph_objects as go
+from datetime import timedelta
 
 SUBJECT_DB = "subjects.json"
 
@@ -238,12 +240,7 @@ st.markdown(
 )
 
 # Data folder
-DATA_FOLDER = (
-    r"C:\Users\cierr\Documents\BME_PYTH"
-    r"\sleep_final"
-    r"\sleep-edf-database-expanded-1.0.0"
-    r"\sleep-cassette"
-)
+DATA_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
 # Find all PSG / hypnogram pairs
 subjects = {}
@@ -434,6 +431,14 @@ if analyze_button:
         )
 
     # Quality score
+        st.session_state["nightly_result"] = (
+        selected_subject, annotations, metrics
+    )
+
+saved_night = st.session_state.get("nightly_result")
+if saved_night is not None and saved_night[0] == selected_subject:
+    _, annotations, metrics = saved_night
+
     score = 100
 
     sleep_hours = metrics["total_sleep"] / 60
@@ -459,7 +464,13 @@ if analyze_button:
     score = max(score, 0)
 
     # Nightly Summary
-    st.header("🌙 Nightly Sleep Summary")
+    if selected_subject in custom_subjects:
+        display_name = selected_subject[:1].upper() + selected_subject[1:]
+        st.header(f"Hi, {display_name}")
+        st.caption("Here’s your sleep summary.")
+    else:
+        st.header("Nightly Sleep Summary")
+        st.caption(f"Recording: {selected_subject}")
 
     c1, c2, c3, c4 = st.columns(4)
 
@@ -572,57 +583,103 @@ if analyze_button:
     with tab1:
 
         st.subheader("📈 Sleep Hypnogram")
+        stage_help = {
+            0: "This interval was scored as awake.",
+            1: "N1 is the transition from wakefulness into sleep.",
+            2: "N2 is an established stage of non-REM sleep.",
+            3: "N3 is deep non-REM sleep, also called slow-wave sleep.",
+            4: "REM stands for rapid eye movement.",
+        }
 
-        fig, ax = plt.subplots(
-            figsize=(14, 4),
-            facecolor="#201739"
+        line_times, line_stages = [], []
+        point_times, point_stages, point_labels = [], [], []
+        previous_end = None
+
+        for onset, duration, description in zip(
+            annotations.onset, annotations.duration, annotations.description
+        ):
+            stage = stage_map.get(description)
+            epochs = int(duration // 30)
+            if stage is None or epochs == 0:
+                continue
+
+            if previous_end is not None and abs(onset - previous_end) > 0.001:
+                line_times.append(None)
+                line_stages.append(None)
+
+            previous_end = onset + 30 * epochs
+            line_times.extend([onset / 60, previous_end / 60])
+            line_stages.extend([stage, stage])
+
+        
+            for epoch in range(epochs):
+                start = onset + 30 * epoch
+                point_times.append((start + 15) / 60)
+                point_stages.append(stage)
+                start_time = timedelta(seconds=round(start))
+                end_time = timedelta(seconds=round(start + 30))
+                point_labels.append(
+                    f"{stage_labels[stage]} · {start_time}–{end_time} "
+                    "after recording start"
+                )
+
+        fig = go.Figure()
+        fig.add_scatter(
+            x=line_times,
+            y=line_stages,
+            mode="lines",
+            line=dict(color="#70559C", width=2),
+            hoverinfo="skip",
         )
-        fig.patch.set_facecolor("#f8f5ff")
-        ax.set_facecolor("#f8f5ff")
+        fig.add_scatter(
+            x=point_times,
+            y=point_stages,
+            mode="markers",
+            marker=dict(color="#70559C", size=6),
+            text=[
+                f"<b>{label}</b><br>{stage_help[stage]}"
+                for label, stage in zip(point_labels, point_stages)
+            ],
+            hovertemplate="%{text}<extra></extra>",
+        )
+        fig.update_layout(
+            clickmode="event+select", showlegend=False,
+            paper_bgcolor="#F8F5FF", plot_bgcolor="#F8F5FF",
+            font_color="#261B39",
+        )
+        sleep_points = [
+            time for time, stage in zip(point_times, point_stages)
+            if stage != 0
+        ]
 
-        ax.tick_params(colors="black")
+        fig.update_xaxes(title_text="Minutes since recording started")
 
-        ax.xaxis.label.set_color("black")
-        ax.yaxis.label.set_color("black")
-
-        ax.title.set_color("black")
-        color="#8b5cf6"
-
-        ax.step(
-            np.arange(len(hyp_data)),
-            hyp_data,
-            where="post",
-            linewidth=1.8,
-            color="purple"
+        if sleep_points:
+            padding_minutes = 15
+            fig.update_xaxes(
+                range=[
+                    max(0, sleep_points[0] - padding_minutes),
+                    sleep_points[-1] + padding_minutes,
+                ]
+            )
+        fig.update_xaxes(title_text="Minutes since recording started")
+        fig.update_yaxes(
+            tickvals=list(stage_labels),
+            ticktext=list(stage_labels.values()),
+            range=[4.5, -0.5],
         )
 
-        ax.invert_yaxis()
-
-        ax.set_yticks(
-            [0, 1, 2, 3, 4]
+        st.caption("Click a point to see the scored stage and what it means.")
+        selection = st.plotly_chart(
+            fig, key=f"hypnogram_{selected_subject}",
+            on_select="rerun", selection_mode="points", theme=None,
         )
-
-        ax.set_yticklabels(
-            [
-                "Wake",
-                "N1",
-                "N2",
-                "N3",
-                "REM"
-            ]
-        )
-
-        ax.set_xlabel(
-            "30-Second Sampling Intervals"
-        )
-
-        ax.set_ylabel(
-            "Sleep Stage"
-        )
-
-        ax.grid(True)
-
-        st.pyplot(fig)
+        for point in reversed(selection.selection.points):
+            if point["curve_number"] == 1:
+                index = point["point_index"]
+                st.markdown(f"**{point_labels[index]}**")
+                st.write(stage_help[point_stages[index]])
+                break
 
         with st.expander(
                 "What is does each sleep stage mean?"
